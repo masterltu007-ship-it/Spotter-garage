@@ -286,11 +286,40 @@
       showError(`Async Error: ${msg}`);
     });
 
-    function safeReadGarage() {
+    function hasPhoto(item) {
+      return typeof item?.photoDataUrl === 'string' && item.photoDataUrl.startsWith('data:image/');
+    }
+
+    function normalizeKey(value) {
+      return String(value || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    }
+
+    function isDuplicateVehicle(items, candidate) {
+      const candName = normalizeKey(candidate.name);
+      const candPlate = normalizeKey(candidate.plate);
+
+      return items.some(existing => {
+        const existingName = normalizeKey(existing.name);
+        const existingPlate = normalizeKey(existing.plate);
+        if (candPlate && existingPlate && candPlate === existingPlate) return true;
+        if (candName && existingName && candName === existingName) return true;
+        return false;
+      });
+    }
+
+    function safeReadGarage(purgeMissingPhotos = false) {
       try {
         const raw = localStorage.getItem(GARAGE_STORAGE);
         const parsed = JSON.parse(raw || '[]');
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        const filtered = parsed.filter(item => item && hasPhoto(item));
+        if (purgeMissingPhotos && filtered.length !== parsed.length) {
+          localStorage.setItem(GARAGE_STORAGE, JSON.stringify(filtered));
+        }
+        return filtered;
       } catch {
         return [];
       }
@@ -314,7 +343,7 @@
       modalMeta.textContent =
         `${item.category || 'vehicle'} · Rarity ${item.rarity ?? '?'}/10 · Est. $${Number(item.valueUsd || 0).toLocaleString()} · ${item.plate || 'No plate'}`;
       modalNotes.textContent = item.notes || 'No description saved.';
-      if (item.photoDataUrl) {
+      if (hasPhoto(item)) {
         modalImg.src = item.photoDataUrl;
         modalImg.style.display = 'block';
       } else {
@@ -359,7 +388,7 @@
     });
 
     function renderGarage() {
-      const items = safeReadGarage()
+      const items = safeReadGarage(true)
         .map((item, idx) => ({ ...(item || {}), id: (item && item.id) || `spot_${idx}` }))
         .sort((a, b) => (Number(b.valueUsd) || 0) - (Number(a.valueUsd) || 0));
 
@@ -367,16 +396,14 @@
       totalValueEl.textContent = formatCompactPrice(total);
 
       if (!items.length) {
-        garageBoard.innerHTML = '<div class="empty-board">No spots saved yet.</div>';
+        garageBoard.innerHTML = '<div class="empty-board">No spots with photos saved yet.</div>';
         return;
       }
 
       garageBoard.innerHTML = items.map(item => `
         <button type="button" class="tile" data-id="${escapeHtml(item.id)}">
           <div class="tile-price">${escapeHtml(formatCompactPrice(item.valueUsd))}</div>
-          ${item.photoDataUrl
-            ? `<img class="tile-img" src="${item.photoDataUrl}" alt="${escapeHtml(item.name || 'Spot')}" loading="lazy" />`
-            : `<div class="tile-img"></div>`}
+          <img class="tile-img" src="${item.photoDataUrl}" alt="${escapeHtml(item.name || 'Spot')}" loading="lazy" />
           <div class="tile-name">${escapeHtml(item.name || 'Unknown')}</div>
         </button>
       `).join('');
@@ -486,17 +513,22 @@ Return ONLY valid JSON with keys:
           photoDataUrl: dataUrl
         };
 
+        const items = safeReadGarage(true);
+        if (isDuplicateVehicle(items, record)) {
+          resultBox.innerHTML =
+            `<strong>Already in Garage</strong>${escapeHtml(record.name)} was not added again, so your garage and value stayed unchanged.`;
+          renderGarage();
+          return;
+        }
+
         resultBox.innerHTML =
           `<strong>${escapeHtml(record.name)}</strong>${escapeHtml(record.category)} · Rarity ${escapeHtml(String(record.rarity))}/10 · ${escapeHtml(formatCompactPrice(record.valueUsd))}`;
 
-        const items = safeReadGarage();
         items.unshift(record);
         try {
           localStorage.setItem(GARAGE_STORAGE, JSON.stringify(items.slice(0, 40)));
         } catch {
-          record.photoDataUrl = '';
-          localStorage.setItem(GARAGE_STORAGE, JSON.stringify([record, ...items.slice(1, 20)]));
-          showError('Storage was full, so this spot was saved without its photo.');
+          showError('Storage was full, so this spot could not be saved with its photo.');
         }
         renderGarage();
       } catch (err) {
