@@ -50,13 +50,15 @@
       cursor: pointer;
       text-align: center;
       border-radius: 6px;
+      font-size: 14px;
     }
-    button.primary { background: var(--accent); color: var(--bg); }
+    button.primary, .btn.primary { background: var(--accent); color: var(--bg); }
     input[type="password"] {
       width: 100%;
       padding: 10px 12px;
       border: 1.5px solid var(--ink);
       background: var(--card);
+      color: var(--ink);
       border-radius: 6px;
       font-size: 15px;
       margin-bottom: 8px;
@@ -154,10 +156,8 @@
     </header>
 
     <div class="row">
-      <label class="btn primary">
-        Scan Vehicle
-        <input id="photoInput" type="file" accept="image/*" capture="environment" hidden />
-      </label>
+      <button id="scanBtn" type="button" class="primary">Scan Vehicle</button>
+      <input id="photoInput" type="file" accept="image/*" capture="environment" style="display:none;" />
       <button id="toggleKeyBtn" type="button">API Key</button>
     </div>
 
@@ -187,4 +187,278 @@
 
   <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true">
     <div class="modal">
-      <div class="modal-
+      <div class="modal-top">
+        <div>
+          <div id="modalTitle" style="font-size:20px; font-weight:700;"></div>
+          <div id="modalMeta" class="small"></div>
+        </div>
+        <button type="button" class="close-btn" id="closeModalBtn">Close</button>
+      </div>
+      <img id="modalImg" alt="Saved vehicle photo" style="display:none;" />
+      <div id="modalNotes" style="font-size:14px; line-height:1.45;"></div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_STORAGE = 'spotter_gemini_key_v1';
+    const GARAGE_STORAGE = 'spotter_garage_v1';
+    const MODELS = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
+
+    const scanBtn = document.getElementById('scanBtn');
+    const photoInput = document.getElementById('photoInput');
+    const previewImg = document.getElementById('previewImg');
+    const resultBox = document.getElementById('resultBox');
+    const errorBox = document.getElementById('errorBox');
+    const keyPanel = document.getElementById('keyPanel');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const garageList = document.getElementById('garageList');
+    const totalValueEl = document.getElementById('totalValue');
+
+    const detailModal = document.getElementById('detailModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalMeta = document.getElementById('modalMeta');
+    const modalImg = document.getElementById('modalImg');
+    const modalNotes = document.getElementById('modalNotes');
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    }
+    function clearError() {
+      errorBox.textContent = '';
+      errorBox.style.display = 'none';
+    }
+
+    window.addEventListener('error', (e) => {
+      showError(`JS Error: ${e.message || 'Unknown error'} (line ${e.lineno || '?'})`);
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason || 'Promise rejected');
+      showError(`Async Error: ${reason}`);
+    });
+
+    function safeReadGarage() {
+      try {
+        const raw = localStorage.getItem(GARAGE_STORAGE);
+        const parsed = JSON.parse(raw || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function openDetailModal(item) {
+      modalTitle.textContent = item.name || 'Unknown';
+      modalMeta.textContent =
+        `${item.category || 'vehicle'} · Rarity ${item.rarity ?? '?'}/10 · Est. $${Number(item.valueUsd || 0).toLocaleString()} · ${item.plate || 'No plate'}`;
+      modalNotes.textContent = item.notes || 'No description saved.';
+      if (item.photoDataUrl) {
+        modalImg.src = item.photoDataUrl;
+        modalImg.style.display = 'block';
+      } else {
+        modalImg.removeAttribute('src');
+        modalImg.style.display = 'none';
+      }
+      detailModal.classList.add('open');
+    }
+
+    function closeDetailModal() {
+      detailModal.classList.remove('open');
+    }
+
+    document.getElementById('closeModalBtn').addEventListener('click', closeDetailModal);
+    detailModal.addEventListener('click', (e) => {
+      if (e.target === detailModal) closeDetailModal();
+    });
+
+    scanBtn.addEventListener('click', () => {
+      clearError();
+      photoInput.click();
+    });
+
+    document.getElementById('toggleKeyBtn').addEventListener('click', () => {
+      keyPanel.style.display = keyPanel.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.getElementById('saveKeyBtn').addEventListener('click', () => {
+      const val = apiKeyInput.value.trim();
+      try {
+        localStorage.setItem(KEY_STORAGE, val);
+      } catch (err) {
+        showError(`Could not save key: ${err.message || err}`);
+        return;
+      }
+      keyPanel.style.display = 'none';
+      clearError();
+    });
+
+    document.getElementById('clearKeyBtn').addEventListener('click', () => {
+      try { localStorage.removeItem(KEY_STORAGE); } catch {}
+      apiKeyInput.value = '';
+    });
+
+    function loadGarage() {
+      const items = safeReadGarage()
+        .map((item, idx) => ({ ...(item || {}), id: (item && item.id) || `spot_${idx}` }))
+        .sort((a, b) => (Number(b.valueUsd) || 0) - (Number(a.valueUsd) || 0));
+
+      const total = items.reduce((sum, x) => sum + (Number(x.valueUsd) || 0), 0);
+      totalValueEl.textContent = `GARAGE: $${total.toLocaleString()}`;
+
+      if (!items.length) {
+        garageList.innerHTML = 'No spots saved yet.';
+        return;
+      }
+
+      garageList.innerHTML = items.map(item => `
+        <div class="garage-item">
+          <div>
+            <button type="button" class="car-link" data-id="${escapeHtml(item.id)}">${escapeHtml(item.name || 'Unknown')}</button>
+            · Rarity ${escapeHtml(String(item.rarity ?? '?'))}/10
+          </div>
+          <div class="small">Est. $${Number(item.valueUsd || 0).toLocaleString()} · ${escapeHtml(item.plate || 'No plate')}</div>
+        </div>
+      `).join('');
+
+      garageList.querySelectorAll('.car-link').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const found = items.find(x => x.id === btn.dataset.id);
+          if (found) openDetailModal(found);
+        });
+      });
+    }
+
+    function fileToCompressedJpeg(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxSide = 960;
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            resolve({ dataUrl, base64: dataUrl.split(',')[1] });
+          };
+          img.onerror = () => reject(new Error('Could not decode photo.'));
+          img.src = reader.result;
+        };
+        reader.onerror = () => reject(new Error('Could not read photo file.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function extractJson(text) {
+      const cleaned = text.replace(/```json|```/gi, '').trim();
+      const match = cleaned.match(/\{[\s\S]*\}/);
+      return JSON.parse(match ? match[0] : cleaned);
+    }
+
+    async function callGemini(apiKey, base64) {
+      const prompt = `Identify this vehicle (car, bike, scooter, ship, or plane) even in low light or from the rear.
+Return ONLY valid JSON with keys:
+{"name":"Make Model Trim","category":"car|bike|scooter|ship|plane","rarity":1-10,"valueUsd":number,"plate":"string or empty","notes":"short note"}`;
+
+      let lastErr = '';
+      for (const model of MODELS) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+              ]
+            }]
+          })
+        });
+        const bodyText = await res.text();
+        if (!res.ok) {
+          lastErr = `${model} -> HTTP ${res.status}: ${bodyText.slice(0, 300)}`;
+          continue;
+        }
+        const data = JSON.parse(bodyText);
+        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+        try {
+          return extractJson(text);
+        } catch {
+          lastErr = `${model} -> JSON parse failed. Raw reply: ${text.slice(0, 300)}`;
+        }
+      }
+      throw new Error(lastErr || 'No response from Gemini.');
+    }
+
+    photoInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      clearError();
+
+      let apiKey = '';
+      try { apiKey = (localStorage.getItem(KEY_STORAGE) || '').trim(); } catch {}
+
+      if (!apiKey) {
+        keyPanel.style.display = 'block';
+        showError('Missing Gemini API key. Tap API Key, paste your key, and tap Save Key.');
+        photoInput.value = '';
+        return;
+      }
+
+      try {
+        resultBox.textContent = 'Scanning vehicle...';
+        const { dataUrl, base64 } = await fileToCompressedJpeg(file);
+        previewImg.src = dataUrl;
+        previewImg.style.display = 'block';
+
+        const parsed = await callGemini(apiKey, base64);
+        const record = {
+          id: `spot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          name: parsed.name || 'Unknown',
+          category: parsed.category || 'vehicle',
+          rarity: parsed.rarity ?? '?',
+          valueUsd: Number(parsed.valueUsd) || 0,
+          plate: parsed.plate || '',
+          notes: parsed.notes || '',
+          photoDataUrl: dataUrl
+        };
+
+        resultBox.innerHTML = `
+          <div style="font-size:18px; font-weight:700;">${escapeHtml(record.name)}</div>
+          <div class="small">${escapeHtml(record.category)} · Rarity ${escapeHtml(String(record.rarity))}/10 · Est. $${record.valueUsd.toLocaleString()}</div>
+          <div style="margin-top:6px;">${escapeHtml(record.notes)}</div>
+        `;
+
+        const items = safeReadGarage();
+        items.unshift(record);
+        try {
+          localStorage.setItem(GARAGE_STORAGE, JSON.stringify(items.slice(0, 50)));
+        } catch {
+          record.photoDataUrl = '';
+          localStorage.setItem(GARAGE_STORAGE, JSON.stringify([record, ...items.slice(1, 25)]));
+          showError('Storage was full, so this spot was saved without its photo.');
+        }
+        loadGarage();
+      } catch (err) {
+        resultBox.textContent = 'Scan failed (see details above).';
+        showError(err && err.message ? err.message : String(err));
+      } finally {
+        photoInput.value = '';
+      }
+    });
+
+    try { apiKeyInput.value = localStorage.getItem(KEY_STORAGE) || ''; } catch {}
+    loadGarage();
+  </script>
+</body>
+</html>
