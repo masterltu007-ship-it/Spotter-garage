@@ -1,1123 +1,306 @@
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Spotter Garage</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Barlow Condensed & Inter (with instant system fallback) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        cream: '#F4F1E8',
-                        'cream-dark': '#EAE5D8',
-                        hairline: '#E2DDD0',
-                        ink: '#1A1A1A',
-                        'ink-muted': '#6B675E',
-                        sage: '#4A7C59',
-                        'price-slate': '#C3CDD8',
-                        'price-warm': '#CFC9BC',
-                        'price-sage': '#B8CDBB'
-                    },
-                    fontFamily: {
-                        display: ['"Barlow Condensed"', 'Impact', 'Arial Narrow', 'sans-serif'],
-                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
-                    }
-                }
-            }
-        };
-    </script>
-
-    <style>
-        /* Warm cream reference aesthetic */
-        body {
-            background-color: #E8E4D9;
-            color: #1A1A1A;
-            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            -webkit-tap-highlight-color: transparent;
-            overscroll-behavior-y: none;
-            margin: 0;
-        }
-
-        .app-shell {
-            background-color: #F4F1E8;
-            min-height: 100dvh;
-            box-shadow: 0 0 60px rgba(0, 0, 0, 0.08);
-        }
-
-        .font-display-tight {
-            font-family: "Barlow Condensed", Impact, "Arial Narrow", sans-serif;
-            letter-spacing: -0.02em;
-        }
-
-        /* Hide scrollbars cleanly */
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-
-        /* Sticker card effect inspired by reference screenshot */
-        .vehicle-sticker {
-            box-shadow:
-                0 0 0 3px #FFFFFF,
-                0 10px 22px -6px rgba(26, 26, 26, 0.22),
-                0 4px 8px -4px rgba(26, 26, 26, 0.12);
-            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        .vehicle-cell:active .vehicle-sticker {
-            transform: scale(0.95);
-        }
-
-        /* 2-column hairline divider grid */
-        .garage-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .garage-cell {
-            border-bottom: 1px solid #E2DDD0;
-        }
-        .garage-cell:nth-child(odd) {
-            border-right: 1px solid #E2DDD0;
-        }
-
-        /* Floating pill glass shadow */
-        .bottom-pill {
-            background: rgba(252, 250, 245, 0.94);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            box-shadow: 0 12px 32px -4px rgba(26, 26, 26, 0.14), 0 0 0 1px rgba(226, 221, 208, 0.95);
-        }
-
-        /* Laser scan line animation */
-        @keyframes scanLine {
-            0% { top: 6%; opacity: 0.9; }
-            50% { top: 90%; opacity: 1; }
-            100% { top: 6%; opacity: 0.9; }
-        }
-        .animate-scan {
-            animation: scanLine 2s ease-in-out infinite;
-        }
-
-        /* Smooth fade-up entrance */
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-up {
-            animation: fadeUp 0.25s ease-out forwards;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotter Garage</title>
+  <style>
+    :root {
+      --bg: #F4F1E8;
+      --ink: #161614;
+      --muted: #5C5950;
+      --card: #FAF8F2;
+      --line: #D8D2C3;
+      --accent: #161614;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 16px;
+    }
+    .wrap { max-width: 540px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+    }
+    .value { font-weight: 700; font-size: 14px; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    button, .btn {
+      flex: 1;
+      padding: 12px;
+      border: 1.5px solid var(--ink);
+      background: var(--card);
+      color: var(--ink);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      text-align: center;
+      border-radius: 6px;
+    }
+    button.primary { background: var(--accent); color: var(--bg); }
+    input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--ink);
+      background: var(--card);
+      border-radius: 6px;
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+    .card {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    img.preview {
+      width: 100%;
+      max-height: 320px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      margin-bottom: 10px;
+      display: none;
+    }
+    .error {
+      background: #FDECEC;
+      border: 1.5px solid #B42318;
+      color: #7A1A12;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      display: none;
+      margin-bottom: 12px;
+    }
+    .garage-item {
+      border-top: 1px solid var(--line);
+      padding: 10px 0;
+      font-size: 14px;
+    }
+    .garage-item:first-child { border-top: 0; padding-top: 0; }
+    .small { color: var(--muted); font-size: 12px; }
+  </style>
 </head>
-<body class="flex justify-center">
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Spotter Garage</h1>
+      <div class="value" id="totalValue">GARAGE: $0</div>
+    </header>
 
-    <!-- Mobile-First App Shell -->
-    <div id="app" class="app-shell relative w-full max-w-[460px] flex flex-col pb-28 overflow-x-hidden">
-
-        <!-- ======================== -->
-        <!--       GARAGE VIEW        -->
-        <!-- ======================== -->
-        <main id="view-garage" class="flex-1 flex flex-col animate-fade-up">
-            <!-- Header matching reference screenshot -->
-            <header class="px-5 pt-7 pb-4">
-                <div class="flex items-start justify-between">
-                    <div>
-                        <p class="text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase mb-1">
-                            GARAGE VALUE
-                        </p>
-                        <h1 id="total-value-display" class="font-display-tight font-extrabold text-[46px] leading-[0.95] text-ink">
-                            $0
-                        </h1>
-                    </div>
-
-                    <!-- Small Garage Badge Icon with Count -->
-                    <div class="relative mt-2 p-2.5 rounded-2xl bg-cream-dark/70 border border-hairline" aria-label="Garage Spot Count">
-                        <svg class="w-6 h-6 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 10.5L12 4l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5z"/>
-                            <path d="M7 21v-7h10v7"/>
-                            <path d="M7 17h10"/>
-                        </svg>
-                        <span id="spot-count-badge" class="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-ink text-cream text-[10px] font-bold flex items-center justify-center">
-                            0
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Subtitle -->
-                <div class="flex items-center gap-2 mt-2.5 text-[12px] font-semibold tracking-[0.04em] uppercase">
-                    <span class="inline-flex items-center gap-1 text-sage">
-                        <svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 10 8"><path d="M5 0L10 8H0L5 0Z"/></svg>
-                        <span id="subtitle-total">$0</span>
-                    </span>
-                    <span class="text-ink-muted">TOTAL</span>
-                    <span class="text-ink-muted/50">·</span>
-                    <span id="subtitle-spots" class="text-ink-muted">0 SPOTS</span>
-                </div>
-
-                <!-- Category Filter Pills -->
-                <div id="category-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mt-4 -mx-5 px-5 pb-1"></div>
-            </header>
-
-            <div class="h-px w-full bg-hairline"></div>
-
-            <!-- 2-Column Hairline Vehicle Grid -->
-            <section id="garage-grid" class="garage-grid flex-1 hidden"></section>
-
-            <!-- Empty State (shown at 0 vehicles) -->
-            <section id="empty-state" class="flex-1 flex flex-col items-center justify-center px-8 py-20 text-center">
-                <div class="w-16 h-16 rounded-2xl bg-cream-dark border border-hairline flex items-center justify-center mb-4">
-                    <svg class="w-8 h-8 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                        <circle cx="12" cy="13" r="4"/>
-                    </svg>
-                </div>
-                <p class="text-sm font-medium text-ink-muted max-w-[260px] leading-relaxed">
-                    No spots yet. Tap the camera button below to spot a car, ship, scooter, bike, or plane!
-                </p>
-            </section>
-        </main>
-
-        <!-- ======================== -->
-        <!--   CAMERA / SPOT VIEW     -->
-        <!-- ======================== -->
-        <main id="view-camera" class="hidden flex-1 flex-col px-5 pt-7 animate-fade-up">
-            <header class="mb-4">
-                <p class="text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase mb-1">
-                    AI Vehicle Scanner
-                </p>
-                <div class="flex items-end justify-between">
-                    <h1 class="font-display-tight font-extrabold text-[40px] leading-[0.95] text-ink uppercase">
-                        Spot It
-                    </h1>
-                    <div class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                        <span>Car</span>·<span>Ship</span>·<span>Scooter</span>·<span>Bike</span>·<span>Plane</span>
-                    </div>
-                </div>
-            </header>
-
-            <!-- Viewfinder / Image Preview Box -->
-            <div class="relative w-full aspect-[4/5] rounded-3xl overflow-hidden bg-[#181816] border border-hairline shadow-lg flex items-center justify-center">
-                <!-- Live Webcam Video -->
-                <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
-
-                <!-- Captured / Uploaded Photo Preview -->
-                <img id="preview-image" alt="Vehicle preview" class="w-full h-full object-cover hidden">
-
-                <!-- Idle Placeholder -->
-                <div id="camera-idle" class="flex flex-col items-center justify-center text-center px-6 text-cream/90">
-                    <div class="w-16 h-16 rounded-full border-2 border-dashed border-cream/30 flex items-center justify-center mb-4">
-                        <svg class="w-8 h-8 text-cream/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                            <circle cx="12" cy="13" r="4"/>
-                        </svg>
-                    </div>
-                    <p class="font-display-tight text-2xl font-bold uppercase tracking-wide mb-1">Ready to Scan</p>
-                    <p class="text-xs text-cream/65 max-w-[230px] mb-5">
-                        Take a photo or upload any car, ship, scooter, bike, or plane to identify it and estimate its value.
-                    </p>
-                    <button type="button" onclick="startLiveCamera()" class="px-5 py-2.5 rounded-full bg-cream text-ink text-xs font-bold uppercase tracking-wider active:scale-95 transition">
-                        Open Live Camera
-                    </button>
-                </div>
-
-                <!-- Viewfinder Brackets -->
-                <div class="pointer-events-none absolute inset-5">
-                    <div class="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-cream/70 rounded-tl-lg"></div>
-                    <div class="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-cream/70 rounded-tr-lg"></div>
-                    <div class="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-cream/70 rounded-bl-lg"></div>
-                    <div class="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-cream/70 rounded-br-lg"></div>
-                </div>
-
-                <!-- Scanning Animation Overlay -->
-                <div id="scanning-overlay" class="hidden absolute inset-0 bg-ink/60 backdrop-blur-[2px] flex flex-col items-center justify-center z-20">
-                    <div class="absolute left-4 right-4 h-0.5 bg-emerald-400 shadow-[0_0_16px_4px_rgba(52,211,153,0.75)] animate-scan"></div>
-                    <div class="px-4 py-2 rounded-full bg-ink/85 border border-cream/20 flex items-center gap-2.5">
-                        <div class="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
-                        <span class="text-xs font-semibold uppercase tracking-widest text-cream">Identifying vehicle...</span>
-                    </div>
-                </div>
-
-                <!-- Reset Button -->
-                <button type="button" id="reset-camera-btn" onclick="resetCameraView()" class="hidden absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-ink/75 text-cream flex items-center justify-center active:scale-90 transition" aria-label="Reset camera">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                </button>
-            </div>
-
-            <!-- Camera & Upload Buttons -->
-            <div class="grid grid-cols-2 gap-3 mt-4">
-                <!-- Live Shutter Button -->
-                <button type="button" id="shutter-btn" onclick="captureFromWebcam()" class="hidden col-span-2 py-4 rounded-2xl bg-ink text-cream font-display-tight text-xl font-bold uppercase tracking-wider flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.98] transition">
-                    <span class="w-4 h-4 rounded-full bg-red-500 ring-4 ring-red-500/30"></span>
-                    Capture Photo
-                </button>
-
-                <!-- Native Camera Input -->
-                <label class="cursor-pointer py-3.5 px-4 rounded-2xl bg-ink text-cream font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md active:scale-[0.97] transition">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                        <circle cx="12" cy="13" r="4"/>
-                    </svg>
-                    Take Photo
-                    <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelected(event)">
-                </label>
-
-                <!-- Gallery Upload Input -->
-                <label class="cursor-pointer py-3.5 px-4 rounded-2xl bg-cream-dark border border-hairline text-ink font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 active:scale-[0.97] transition">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                        <polyline points="21 15 16 10 5 21"/>
-                    </svg>
-                    Upload Photo
-                    <input type="file" accept="image/*" class="hidden" onchange="handleFileSelected(event)">
-                </label>
-            </div>
-
-            <!-- AI Result Card Container -->
-            <div id="scan-result-container" class="hidden mt-5 animate-fade-up"></div>
-
-            <!-- Hidden Canvas for Compression & Capture -->
-            <canvas id="work-canvas" class="hidden"></canvas>
-        </main>
-
-        <!-- ======================== -->
-        <!--  FLOATING BOTTOM PILL    -->
-        <!--  EXACTLY 2 BUTTONS       -->
-        <!-- ======================== -->
-        <nav class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40">
-            <div class="bottom-pill rounded-full px-3 py-2 flex items-center gap-3">
-                <!-- 1. Garage Icon -->
-                <button type="button" id="nav-garage" onclick="switchView('garage')" class="flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-200 bg-ink text-cream">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 10.5L12 4l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5z"/>
-                        <path d="M7 21v-7h10v7"/>
-                        <path d="M7 17h10"/>
-                    </svg>
-                    <span class="text-xs font-bold uppercase tracking-wider">Garage</span>
-                </button>
-
-                <!-- 2. Camera / Photo Icon -->
-                <button type="button" id="nav-camera" onclick="switchView('camera')" class="flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-200 text-ink hover:bg-cream-dark">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                        <circle cx="12" cy="13" r="4"/>
-                    </svg>
-                    <span class="text-xs font-bold uppercase tracking-wider">Photo</span>
-                </button>
-            </div>
-        </nav>
-
-        <!-- ======================== -->
-        <!--   VEHICLE DETAIL MODAL   -->
-        <!-- ======================== -->
-        <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/55 backdrop-blur-[3px] p-0 sm:p-4" onclick="closeDetailModal()">
-            <div class="w-full max-w-[440px] bg-cream rounded-t-3xl sm:rounded-3xl border border-hairline shadow-2xl overflow-hidden animate-fade-up" onclick="event.stopPropagation()">
-                <div id="detail-modal-content"></div>
-            </div>
-        </div>
-
-        <!-- Toast Notification (No alert()) -->
-        <div id="toast" class="pointer-events-none fixed top-5 left-1/2 -translate-x-1/2 z-[60] opacity-0 -translate-y-2 transition-all duration-300">
-            <div class="px-4 py-2.5 rounded-full bg-ink text-cream text-xs font-semibold tracking-wide shadow-xl">
-                <span id="toast-text">Done</span>
-            </div>
-        </div>
+    <div class="row">
+      <label class="btn primary">
+        Scan Vehicle
+        <input id="photoInput" type="file" accept="image/*" capture="environment" hidden />
+      </label>
+      <button id="toggleKeyBtn" type="button">API Key</button>
     </div>
 
-    <script>
-        /* =========================================================
-           SPOTTER GARAGE — CONFIGURATION & STATE
-        ========================================================= */
-        const STORAGE_KEY = 'spotter_garage_v3';
-        const apiKey = ''; // Provided automatically at runtime
-        const GEMINI_MODEL = 'gemini-3-flash-preview';
+    <div class="card" id="keyPanel" style="display:none;">
+      <div class="small" style="margin-bottom:6px;">
+        Saved only on this phone (<code>localStorage</code>), not in GitHub.
+      </div>
+      <input id="apiKeyInput" type="password" placeholder="Paste Gemini API key (AIza...)" />
+      <div class="row" style="margin-bottom:0;">
+        <button id="saveKeyBtn" type="button" class="primary">Save Key</button>
+        <button id="clearKeyBtn" type="button">Clear</button>
+      </div>
+    </div>
 
-        const CATEGORIES = ['All', 'Car', 'Ship', 'Scooter', 'Bike', 'Plane'];
-        const CATEGORY_LABELS = {
-            All: 'All',
-            Car: 'Cars',
-            Ship: 'Ships',
-            Scooter: 'Scooters',
-            Bike: 'Bikes',
-            Plane: 'Planes'
-        };
+    <div class="error" id="errorBox"></div>
 
-        const RARITY_STYLES = {
-            Common: 'bg-[#E5E0D3] text-[#57534E]',
-            Uncommon: 'bg-[#DCE8DE] text-[#356342]',
-            Rare: 'bg-[#D6E0EB] text-[#2F4F73]',
-            Exotic: 'bg-[#EFE0CF] text-[#8B4C18]',
-            Mythic: 'bg-[#1A1A1A] text-[#F4F1E8]'
-        };
+    <div class="card">
+      <img id="previewImg" class="preview" alt="Scanned vehicle" />
+      <div id="resultBox" class="small">Take or pick a photo to identify a car, bike, scooter, ship, or plane.</div>
+    </div>
 
-        let vehicles = [];
-        let activeCategory = 'All';
-        let webcamStream = null;
-        let lastScanResult = null;
-        let lastScanImageData = null;
+    <div class="card">
+      <div style="font-weight:700; text-transform:uppercase; margin-bottom:8px;">Garage</div>
+      <div id="garageList" class="small">No spots saved yet.</div>
+    </div>
+  </div>
 
-        /* =========================================================
-           SAFE INITIALIZATION
-        ========================================================= */
-        document.addEventListener('DOMContentLoaded', () => {
-            try {
-                loadFromStorage();
-                renderGarage();
-            } catch (err) {
-                console.error('Initialization error:', err);
-                vehicles = [];
-                renderGarage();
-            }
-        });
+  <script>
+    const KEY_STORAGE = 'spotter_gemini_key_v1';
+    const GARAGE_STORAGE = 'spotter_garage_v1';
+    const MODELS = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
 
-        function loadFromStorage() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) {
-                    vehicles = [];
-                    return;
-                }
-                const parsed = JSON.parse(raw);
-                vehicles = Array.isArray(parsed) ? parsed : [];
-            } catch (err) {
-                console.warn('Could not read localStorage:', err);
-                vehicles = [];
-            }
-        }
+    const photoInput = document.getElementById('photoInput');
+    const previewImg = document.getElementById('previewImg');
+    const resultBox = document.getElementById('resultBox');
+    const errorBox = document.getElementById('errorBox');
+    const keyPanel = document.getElementById('keyPanel');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const garageList = document.getElementById('garageList');
+    const totalValueEl = document.getElementById('totalValue');
 
-        function saveToStorage() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(vehicles));
-                return true;
-            } catch (err) {
-                console.warn('Could not save to localStorage:', err);
-                showToast('Storage full — remove an older spot to save more.');
-                return false;
-            }
-        }
+    apiKeyInput.value = localStorage.getItem(KEY_STORAGE) || '';
 
-        /* =========================================================
-           FORMATTING & SANITIZATION HELPERS
-        ========================================================= */
-        function escapeHtml(str) {
-            return String(str == null ? '' : str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    }
+    function clearError() {
+      errorBox.textContent = '';
+      errorBox.style.display = 'none';
+    }
 
-        function formatFullPrice(num) {
-            const val = Number(num) || 0;
-            return '$' + Math.round(val).toLocaleString('en-US');
-        }
+    document.getElementById('toggleKeyBtn').onclick = () => {
+      keyPanel.style.display = keyPanel.style.display === 'none' ? 'block' : 'none';
+    };
+    document.getElementById('saveKeyBtn').onclick = () => {
+      const val = apiKeyInput.value.trim();
+      localStorage.setItem(KEY_STORAGE, val);
+      keyPanel.style.display = 'none';
+      clearError();
+    };
+    document.getElementById('clearKeyBtn').onclick = () => {
+      localStorage.removeItem(KEY_STORAGE);
+      apiKeyInput.value = '';
+    };
 
-        function formatCompactPrice(num) {
-            const val = Number(num) || 0;
-            if (val >= 1000000) {
-                const m = val / 1000000;
-                return '$' + (m % 1 === 0 ? m.toFixed(0) : m.toFixed(1)) + 'M';
-            }
-            if (val >= 1000) {
-                const k = val / 1000;
-                return '$' + (k >= 100 || k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)) + 'K';
-            }
-            return '$' + Math.round(val);
-        }
+    function loadGarage() {
+      const items = JSON.parse(localStorage.getItem(GARAGE_STORAGE) || '[]');
+      const total = items.reduce((sum, x) => sum + (Number(x.valueUsd) || 0), 0);
+      totalValueEl.textContent = `GARAGE: $${total.toLocaleString()}`;
+      if (!items.length) {
+        garageList.innerHTML = 'No spots saved yet.';
+        return;
+      }
+      garageList.innerHTML = items.map(item => `
+        <div class="garage-item">
+          <div><strong>${escapeHtml(item.name)}</strong> · Rarity ${escapeHtml(String(item.rarity))}/10</div>
+          <div class="small">Est. $${Number(item.valueUsd || 0).toLocaleString()} · ${escapeHtml(item.plate || 'No plate')}</div>
+        </div>
+      `).join('');
+    }
 
-        function getPriceColorClass(index, hint) {
-            if (hint === 'slate') return 'text-price-slate';
-            if (hint === 'sage') return 'text-price-sage';
-            if (hint === 'warm') return 'text-price-warm';
-            const cycle = ['text-price-slate', 'text-price-warm', 'text-price-sage', 'text-price-warm'];
-            return cycle[index % cycle.length];
-        }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
 
-        function showToast(msg) {
-            const el = document.getElementById('toast');
-            const txt = document.getElementById('toast-text');
-            if (!el || !txt) return;
-            txt.textContent = msg;
-            el.classList.remove('opacity-0', '-translate-y-2');
-            el.classList.add('opacity-100', 'translate-y-0');
-            clearTimeout(window.__toastTimer);
-            window.__toastTimer = setTimeout(() => {
-                el.classList.add('opacity-0', '-translate-y-2');
-                el.classList.remove('opacity-100', 'translate-y-0');
-            }, 2600);
-        }
-
-        /* =========================================================
-           VIEW NAVIGATION
-        ========================================================= */
-        function switchView(view) {
-            const garageEl = document.getElementById('view-garage');
-            const cameraEl = document.getElementById('view-camera');
-            const navGarage = document.getElementById('nav-garage');
-            const navCamera = document.getElementById('nav-camera');
-
-            if (view === 'garage') {
-                stopLiveCamera();
-                garageEl.classList.remove('hidden');
-                cameraEl.classList.add('hidden');
-                navGarage.classList.add('bg-ink', 'text-cream');
-                navGarage.classList.remove('text-ink', 'hover:bg-cream-dark');
-                navCamera.classList.remove('bg-ink', 'text-cream');
-                navCamera.classList.add('text-ink', 'hover:bg-cream-dark');
-                renderGarage();
-            } else {
-                garageEl.classList.add('hidden');
-                cameraEl.classList.remove('hidden');
-                navCamera.classList.add('bg-ink', 'text-cream');
-                navCamera.classList.remove('text-ink', 'hover:bg-cream-dark');
-                navGarage.classList.remove('bg-ink', 'text-cream');
-                navGarage.classList.add('text-ink', 'hover:bg-cream-dark');
-            }
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        /* =========================================================
-           GARAGE RENDERING
-        ========================================================= */
-        function renderCategoryFilters() {
-            const container = document.getElementById('category-filters');
-            if (!container) return;
-            container.innerHTML = CATEGORIES.map(cat => {
-                const isActive = cat === activeCategory;
-                const count = cat === 'All' ? vehicles.length : vehicles.filter(v => v.category === cat).length;
-                return `
-                    <button
-                        type="button"
-                        onclick="setCategory('${cat}')"
-                        class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider transition-all ${
-                            isActive
-                                ? 'bg-ink text-cream shadow-sm'
-                                : 'bg-cream-dark/70 text-ink-muted border border-hairline hover:text-ink'
-                        }"
-                    >
-                        ${CATEGORY_LABELS[cat]} <span class="opacity-60 ml-0.5">${count}</span>
-                    </button>
-                `;
-            }).join('');
-        }
-
-        function setCategory(cat) {
-            activeCategory = cat;
-            renderGarage();
-        }
-
-        function renderGarage() {
-            const totalValue = vehicles.reduce((sum, v) => sum + (Number(v.estimatedPrice) || 0), 0);
-            document.getElementById('total-value-display').textContent = formatFullPrice(totalValue);
-            document.getElementById('subtitle-total').textContent = formatFullPrice(totalValue);
-            document.getElementById('subtitle-spots').textContent = `${vehicles.length} ${vehicles.length === 1 ? 'SPOT' : 'SPOTS'}`;
-            document.getElementById('spot-count-badge').textContent = String(vehicles.length);
-
-            renderCategoryFilters();
-
-            const grid = document.getElementById('garage-grid');
-            const emptyState = document.getElementById('empty-state');
-
-            const filtered = activeCategory === 'All'
-                ? vehicles
-                : vehicles.filter(v => v.category === activeCategory);
-
-            if (filtered.length === 0) {
-                grid.innerHTML = '';
-                grid.classList.add('hidden');
-                emptyState.classList.remove('hidden');
-                emptyState.classList.add('flex');
-                return;
-            }
-
-            emptyState.classList.add('hidden');
-            emptyState.classList.remove('flex');
-            grid.classList.remove('hidden');
-
-            grid.innerHTML = filtered.map((v, idx) => {
-                const compactPrice = v.formattedPrice || formatCompactPrice(v.estimatedPrice);
-                const priceColor = getPriceColorClass(idx, v.priceColor);
-                const displayName = v.fullName || [v.make, v.model].filter(Boolean).join(' ') || 'UNKNOWN VEHICLE';
-                const safeId = escapeHtml(v.id);
-                const safeName = escapeHtml(displayName);
-                const safeCat = escapeHtml(v.category || 'Car');
-
-                return `
-                    <article
-                        onclick="openDetailModal('${safeId}')"
-                        class="garage-cell vehicle-cell relative flex flex-col items-center justify-between pt-5 pb-4 px-3 cursor-pointer select-none overflow-hidden"
-                    >
-                        <!-- Huge Faded Background Price Tag -->
-                        <div class="font-display-tight font-extrabold ${priceColor} text-[50px] sm:text-[58px] leading-none tracking-tight select-none pointer-events-none z-0 -mb-6">
-                            ${escapeHtml(compactPrice)}
-                        </div>
-
-                        <!-- Rounded Vehicle Photo -->
-                        <div class="relative z-10 w-full aspect-[16/10] rounded-2xl overflow-hidden vehicle-sticker bg-cream-dark">
-                            <img
-                                src="${v.image}"
-                                alt="${safeName}"
-                                onerror="this.src='https://placehold.co/400x260/333333/FFFFFF?text=${encodeURIComponent(displayName)}'"
-                                class="w-full h-full object-cover"
-                            >
-                        </div>
-
-                        <!-- Bold Uppercase Model Name & Category Badge -->
-                        <div class="mt-3 text-center w-full">
-                            <h3 class="font-display-tight font-extrabold text-[18px] leading-tight uppercase text-ink truncate">
-                                ${safeName}
-                            </h3>
-                            <span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-cream-dark border border-hairline text-[9px] font-bold uppercase tracking-[0.1em] text-ink-muted">
-                                ${safeCat}
-                            </span>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-        }
-
-        /* =========================================================
-           DETAIL MODAL
-        ========================================================= */
-        function openDetailModal(id) {
-            const v = vehicles.find(item => item.id === id);
-            if (!v) return;
-
-            const rarityClass = RARITY_STYLES[v.rarity] || RARITY_STYLES.Common;
-            const dateStr = v.dateSpotted
-                ? new Date(v.dateSpotted).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                : '';
-            const fullName = v.fullName || [v.make, v.model].filter(Boolean).join(' ') || 'Vehicle';
-            const sources = Array.isArray(v.webSources) ? v.webSources : [];
-
-            document.getElementById('detail-modal-content').innerHTML = `
-                <div class="relative bg-cream-dark">
-                    <img src="${v.image}" alt="${escapeHtml(fullName)}" class="w-full aspect-[16/10] object-cover">
-                    <button type="button" onclick="closeDetailModal()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-ink/75 text-cream flex items-center justify-center active:scale-90 transition" aria-label="Close">
-                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                    </button>
-                    <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${rarityClass} shadow-sm">
-                        ${escapeHtml(v.rarity || 'Common')}
-                    </span>
-                </div>
-                <div class="p-5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                                ${escapeHtml(v.category || 'Car')}${dateStr ? ` · ${escapeHtml(dateStr)}` : ''}
-                            </p>
-                            <h2 class="font-display-tight font-extrabold text-3xl uppercase text-ink leading-tight mt-0.5 truncate">
-                                ${escapeHtml(fullName)}
-                            </h2>
-                            ${v.yearRange ? `<p class="text-xs font-medium text-ink-muted mt-0.5">${escapeHtml(v.yearRange)}</p>` : ''}
-                        </div>
-                        <div class="text-right shrink-0">
-                            <p class="text-[10px] font-semibold uppercase tracking-widest text-ink-muted">Est. Value</p>
-                            <p class="font-display-tight font-extrabold text-3xl text-sage leading-tight">
-                                ${formatFullPrice(v.estimatedPrice)}
-                            </p>
-                        </div>
-                    </div>
-
-                    ${v.notes ? `
-                        <div class="mt-4 p-3.5 rounded-2xl bg-cream-dark/70 border border-hairline">
-                            <p class="text-xs text-ink leading-relaxed">${escapeHtml(v.notes)}</p>
-                        </div>
-                    ` : ''}
-
-                    ${sources.length > 0 ? `
-                        <div class="mt-4 p-3.5 rounded-2xl bg-cream-dark/50 border border-hairline">
-                            <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-ink-muted mb-2">Web Matches &amp; Sources</p>
-                            <div class="flex flex-col gap-1.5 max-h-28 overflow-y-auto no-scrollbar">
-                                ${sources.map(s => `
-                                    <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/85 border border-hairline hover:border-ink/40 transition text-[11px] font-medium text-ink">
-                                        <span class="truncate">${escapeHtml(s.title || s.url)}</span>
-                                        <svg class="w-3 h-3 shrink-0 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                                    </a>
-                                `).join('')}
-                            </div>
-                        </div>
-                    ` : ''}
-
-                    <div class="flex items-center gap-2 mt-5">
-                        <button type="button" onclick="deleteVehicle('${escapeHtml(v.id)}')" class="flex-1 py-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-bold uppercase tracking-wider active:scale-[0.98] transition">
-                            Remove from Garage
-                        </button>
-                        <button type="button" onclick="closeDetailModal()" class="flex-1 py-3 rounded-xl bg-ink text-cream text-xs font-bold uppercase tracking-wider active:scale-[0.98] transition">
-                            Done
-                        </button>
-                    </div>
-                </div>
-            `;
-            document.getElementById('detail-modal').classList.remove('hidden');
-        }
-
-        function closeDetailModal() {
-            document.getElementById('detail-modal').classList.add('hidden');
-        }
-
-        function deleteVehicle(id) {
-            vehicles = vehicles.filter(v => v.id !== id);
-            saveToStorage();
-            closeDetailModal();
-            renderGarage();
-            showToast('Removed from Garage');
-        }
-
-        /* =========================================================
-           CAMERA & IMAGE UPLOAD HANDLING
-        ========================================================= */
-        async function startLiveCamera() {
-            const video = document.getElementById('camera-video');
-            const idle = document.getElementById('camera-idle');
-            const shutter = document.getElementById('shutter-btn');
-            const resetBtn = document.getElementById('reset-camera-btn');
-
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                showToast('Live camera not supported — use Take Photo or Upload.');
-                return;
-            }
-
-            try {
-                webcamStream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: 'environment' },
-                    audio: false
-                });
-                video.srcObject = webcamStream;
-                video.classList.remove('hidden');
-                idle.classList.add('hidden');
-                shutter.classList.remove('hidden');
-                resetBtn.classList.remove('hidden');
-            } catch (err) {
-                console.warn('Camera permission denied or unavailable:', err);
-                showToast('Camera unavailable — use Take Photo or Upload Photo.');
-            }
-        }
-
-        function stopLiveCamera() {
-            if (webcamStream) {
-                try {
-                    webcamStream.getTracks().forEach(track => track.stop());
-                } catch (e) { /* ignore */ }
-                webcamStream = null;
-            }
-            const video = document.getElementById('camera-video');
-            if (video) {
-                video.srcObject = null;
-                video.classList.add('hidden');
-            }
-            const shutter = document.getElementById('shutter-btn');
-            if (shutter) shutter.classList.add('hidden');
-        }
-
-        function compressImageFromSource(source, width, height) {
-            const canvas = document.getElementById('work-canvas');
-            const maxDim = 720;
-            let w = width;
-            let h = height;
-            if (w > maxDim || h > maxDim) {
-                const ratio = Math.min(maxDim / w, maxDim / h);
-                w = Math.max(1, Math.round(w * ratio));
-                h = Math.max(1, Math.round(h * ratio));
-            }
-            canvas.width = w;
-            canvas.height = h;
+    function fileToCompressedJpeg(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxSide = 1280;
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
             const ctx = canvas.getContext('2d');
-            ctx.drawImage(source, 0, 0, w, h);
-            return canvas.toDataURL('image/jpeg', 0.76);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            resolve({ dataUrl, base64: dataUrl.split(',')[1] });
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function extractJson(text) {
+      const cleaned = text.replace(/```json|```/gi, '').trim();
+      const match = cleaned.match(/\{[\s\S]*\}/);
+      return JSON.parse(match ? match[0] : cleaned);
+    }
+
+    async function callGemini(apiKey, base64) {
+      const prompt = `Identify this vehicle (car, bike, scooter, ship, or plane) even in low light or from the rear.
+Return ONLY valid JSON with keys:
+{"name":"Make Model Trim","category":"car|bike|scooter|ship|plane","rarity":1-10,"valueUsd":number,"plate":"string or empty","notes":"short note"}`;
+
+      let lastErr = '';
+      for (const model of MODELS) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+              ]
+            }]
+          })
+        });
+        const bodyText = await res.text();
+        if (!res.ok) {
+          lastErr = `${model} -> HTTP ${res.status}: ${bodyText.slice(0, 300)}`;
+          continue;
         }
-
-        function captureFromWebcam() {
-            const video = document.getElementById('camera-video');
-            if (!video || !video.videoWidth) return;
-            const dataUrl = compressImageFromSource(video, video.videoWidth, video.videoHeight);
-            stopLiveCamera();
-            displayPreviewAndAnalyze(dataUrl);
+        const data = JSON.parse(bodyText);
+        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+        try {
+          return extractJson(text);
+        } catch (e) {
+          lastErr = `${model} -> JSON parse failed. Raw reply: ${text.slice(0, 300)}`;
         }
+      }
+      throw new Error(lastErr || 'No response from Gemini.');
+    }
 
-        function handleFileSelected(event) {
-            const file = event.target.files && event.target.files[0];
-            if (!file) return;
-            stopLiveCamera();
+    photoInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      clearError();
 
-            const reader = new FileReader();
-            reader.onload = e => {
-                const img = new Image();
-                img.onload = () => {
-                    const compressedUrl = compressImageFromSource(img, img.width, img.height);
-                    displayPreviewAndAnalyze(compressedUrl);
-                };
-                img.onerror = () => {
-                    showToast('Could not read that image file.');
-                };
-                img.src = e.target.result;
-            };
-            reader.onerror = () => {
-                showToast('Could not open that image file.');
-            };
-            reader.readAsDataURL(file);
-            event.target.value = '';
-        }
+      const apiKey = (localStorage.getItem(KEY_STORAGE) || '').trim();
+      if (!apiKey) {
+        keyPanel.style.display = 'block';
+        showError('Missing Gemini API key. Tap API Key, paste your key, and tap Save Key.');
+        return;
+      }
 
-        function displayPreviewAndAnalyze(dataUrl) {
-            lastScanImageData = dataUrl;
-            const preview = document.getElementById('preview-image');
-            const idle = document.getElementById('camera-idle');
-            const resetBtn = document.getElementById('reset-camera-btn');
-            const resultBox = document.getElementById('scan-result-container');
+      try {
+        resultBox.textContent = 'Scanning vehicle...';
+        const { dataUrl, base64 } = await fileToCompressedJpeg(file);
+        previewImg.src = dataUrl;
+        previewImg.style.display = 'block';
 
-            preview.src = dataUrl;
-            preview.classList.remove('hidden');
-            idle.classList.add('hidden');
-            resetBtn.classList.remove('hidden');
-            resultBox.classList.add('hidden');
-            resultBox.innerHTML = '';
+        const parsed = await callGemini(apiKey, base64);
+        resultBox.innerHTML = `
+          <div style="font-size:18px; font-weight:700;">${escapeHtml(parsed.name || 'Unknown')}</div>
+          <div class="small">${escapeHtml(parsed.category || '')} · Rarity ${escapeHtml(String(parsed.rarity ?? '?'))}/10 · Est. $${Number(parsed.valueUsd || 0).toLocaleString()}</div>
+          <div style="margin-top:6px;">${escapeHtml(parsed.notes || '')}</div>
+        `;
 
-            identifyVehicleWithAI(dataUrl);
-        }
+        const items = JSON.parse(localStorage.getItem(GARAGE_STORAGE) || '[]');
+        items.unshift(parsed);
+        localStorage.setItem(GARAGE_STORAGE, JSON.stringify(items.slice(0, 100)));
+        loadGarage();
+      } catch (err) {
+        resultBox.textContent = 'Scan failed (see details above).';
+        showError(err.message || String(err));
+      } finally {
+        photoInput.value = '';
+      }
+    });
 
-        function resetCameraView() {
-            stopLiveCamera();
-            lastScanResult = null;
-            lastScanImageData = null;
-            document.getElementById('preview-image').classList.add('hidden');
-            document.getElementById('camera-idle').classList.remove('hidden');
-            document.getElementById('reset-camera-btn').classList.add('hidden');
-            document.getElementById('scanning-overlay').classList.add('hidden');
-            document.getElementById('scan-result-container').classList.add('hidden');
-            document.getElementById('scan-result-container').innerHTML = '';
-        }
-
-        /* =========================================================
-           GEMINI API — VEHICLE IDENTIFICATION & WEB MATCHING
-        ========================================================= */
-        async function fetchWithRetry(url, options, maxRetries = 3) {
-            let delay = 1000;
-            for (let i = 0; i < maxRetries; i++) {
-                try {
-                    const res = await fetch(url, options);
-                    if (res.ok) return res;
-                    if (res.status !== 429 && res.status < 500) return res;
-                } catch (err) {
-                    if (i === maxRetries - 1) throw err;
-                }
-                await new Promise(r => setTimeout(r, delay));
-                delay *= 2;
-            }
-            throw new Error('Network request failed after retries.');
-        }
-
-        function parseJsonSafely(text) {
-            if (!text) return null;
-            // 1. Try fenced markdown JSON block
-            const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-            const candidate = fenced ? fenced[1].trim() : text.trim();
-            try {
-                return JSON.parse(candidate);
-            } catch (e) {
-                // 2. Fallback: extract first { ... } object
-                const braceMatch = text.match(/\{[\s\S]*\}/);
-                if (braceMatch) {
-                    return JSON.parse(braceMatch[0]);
-                }
-                throw e;
-            }
-        }
-
-        function extractWebSources(candidate) {
-            const sources = [];
-            const gm = candidate && candidate.groundingMetadata;
-            if (!gm) return sources;
-
-            if (Array.isArray(gm.groundingChunks)) {
-                gm.groundingChunks.forEach(chunk => {
-                    if (chunk && chunk.web && chunk.web.uri) {
-                        sources.push({
-                            title: chunk.web.title || chunk.web.uri,
-                            url: chunk.web.uri
-                        });
-                    }
-                });
-            }
-            if (Array.isArray(gm.groundingAttributions)) {
-                gm.groundingAttributions.forEach(attr => {
-                    if (attr && attr.web && attr.web.uri) {
-                        sources.push({
-                            title: attr.web.title || attr.web.uri,
-                            url: attr.web.uri
-                        });
-                    }
-                });
-            }
-            return sources;
-        }
-
-        async function callGemini(base64Data, mimeType, useSearchGrounding) {
-            const prompt = `Identify the vehicle in this photo (supports Car, Ship, Scooter, Bike, or Plane).
-Respond ONLY with a valid JSON object matching this exact schema:
-{
-  "isVehicle": true,
-  "category": "Car",
-  "make": "Lamborghini",
-  "model": "Urus",
-  "fullName": "LAMBORGHINI URUS",
-  "yearRange": "2019-2024",
-  "estimatedPrice": 240000,
-  "formattedPrice": "$240K",
-  "rarity": "Exotic",
-  "notes": "Brief 1-2 sentence description of this vehicle and why it is valued at this price."
-}
-Rules:
-- "category" must be exactly one of: "Car", "Ship", "Scooter", "Bike", "Plane".
-- "rarity" must be exactly one of: "Common", "Uncommon", "Rare", "Exotic", "Mythic".
-- "estimatedPrice" must be a plain number in USD.
-- "formattedPrice" should be compact like "$35.5K" or "$240K" or "$1.2M".
-- If no vehicle is visible in the photo, return {"isVehicle": false}.`;
-
-            const payload = {
-                contents: [{
-                    role: 'user',
-                    parts: [
-                        { text: prompt },
-                        {
-                            inlineData: {
-                                mimeType: mimeType,
-                                data: base64Data
-                            }
-                        }
-                    ]
-                }]
-            };
-
-            if (useSearchGrounding) {
-                payload.tools = [{ google_search: {} }];
-            }
-
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
-            const response = await fetchWithRetry(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
-            if (!response.ok) {
-                throw new Error(`API HTTP ${response.status}`);
-            }
-
-            const data = await response.json();
-            const candidate = data && data.candidates && data.candidates[0];
-            if (!candidate || !candidate.content || !Array.isArray(candidate.content.parts)) {
-                throw new Error('Unexpected API response structure');
-            }
-
-            const text = candidate.content.parts.map(p => p.text || '').join('\n').trim();
-            const parsed = parseJsonSafely(text);
-            const webSources = extractWebSources(candidate);
-
-            return { parsed, webSources };
-        }
-
-        async function identifyVehicleWithAI(dataUrl) {
-            const overlay = document.getElementById('scanning-overlay');
-            overlay.classList.remove('hidden');
-
-            try {
-                const commaIdx = dataUrl.indexOf(',');
-                const base64Data = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
-                const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
-                const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-
-                let outcome;
-                try {
-                    // Try with Google Search grounding first for real web matching
-                    outcome = await callGemini(base64Data, mimeType, true);
-                } catch (groundingErr) {
-                    console.warn('Grounded scan failed, retrying without search tool:', groundingErr);
-                    // Clean fallback without search grounding
-                    outcome = await callGemini(base64Data, mimeType, false);
-                }
-
-                renderScanResult(outcome.parsed, outcome.webSources);
-            } catch (err) {
-                console.error('Vehicle identification failed:', err);
-                renderScanError('Could not identify this photo right now. Please try again with a clearer image.');
-            } finally {
-                overlay.classList.add('hidden');
-            }
-        }
-
-        function normalizeCategory(raw) {
-            const lower = String(raw || '').toLowerCase();
-            if (lower.includes('ship') || lower.includes('boat') || lower.includes('yacht')) return 'Ship';
-            if (lower.includes('scooter')) return 'Scooter';
-            if (lower.includes('bike') || lower.includes('motor') || lower.includes('cycle')) return 'Bike';
-            if (lower.includes('plane') || lower.includes('jet') || lower.includes('aircraft')) return 'Plane';
-            return 'Car';
-        }
-
-        function normalizeRarity(raw) {
-            const allowed = ['Common', 'Uncommon', 'Rare', 'Exotic', 'Mythic'];
-            const lower = String(raw || '').toLowerCase();
-            const match = allowed.find(r => r.toLowerCase() === lower);
-            return match || 'Common';
-        }
-
-        function renderScanResult(data, webSources = []) {
-            const box = document.getElementById('scan-result-container');
-            box.classList.remove('hidden');
-
-            if (!data || data.isVehicle === false) {
-                box.innerHTML = `
-                    <div class="p-5 rounded-3xl bg-cream-dark border border-hairline text-center">
-                        <p class="font-display-tight font-extrabold text-2xl uppercase text-ink">No Vehicle Found</p>
-                        <p class="text-xs text-ink-muted mt-1 mb-4">We couldn't spot a car, ship, scooter, bike, or plane in this photo. Try another angle!</p>
-                        <button type="button" onclick="resetCameraView()" class="px-5 py-2.5 rounded-full bg-ink text-cream text-xs font-bold uppercase tracking-wider active:scale-95 transition">
-                            Try Again
-                        </button>
-                    </div>
-                `;
-                return;
-            }
-
-            const estimatedPrice = Number(data.estimatedPrice) || 15000;
-            const category = normalizeCategory(data.category);
-            const rarity = normalizeRarity(data.rarity);
-            const make = data.make || '';
-            const model = data.model || '';
-            const fullName = (data.fullName || [make, model].filter(Boolean).join(' ') || 'UNKNOWN VEHICLE').toUpperCase();
-            const formattedPrice = data.formattedPrice || formatCompactPrice(estimatedPrice);
-
-            lastScanResult = {
-                category,
-                make,
-                model,
-                fullName,
-                yearRange: data.yearRange || '',
-                estimatedPrice,
-                formattedPrice,
-                rarity,
-                notes: data.notes || '',
-                webSources: Array.isArray(webSources) ? webSources : []
-            };
-
-            const rarityClass = RARITY_STYLES[rarity] || RARITY_STYLES.Common;
-
-            box.innerHTML = `
-                <div class="relative p-5 rounded-3xl bg-white border border-hairline shadow-lg overflow-hidden">
-                    <!-- Huge Faded Background Price -->
-                    <div class="absolute -top-2 right-3 font-display-tight font-extrabold text-[62px] leading-none text-price-slate/60 pointer-events-none select-none">
-                        ${escapeHtml(formattedPrice)}
-                    </div>
-
-                    <div class="relative z-10">
-                        <div class="flex flex-wrap items-center gap-1.5 mb-2">
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${rarityClass}">
-                                ${escapeHtml(rarity)}
-                            </span>
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cream-dark border border-hairline text-ink-muted">
-                                ${escapeHtml(category)}
-                            </span>
-                            ${lastScanResult.webSources.length > 0 ? `
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-800">
-                                    Web Verified
-                                </span>
-                            ` : ''}
-                        </div>
-
-                        <h2 class="font-display-tight font-extrabold text-3xl uppercase text-ink leading-tight">
-                            ${escapeHtml(fullName)}
-                        </h2>
-                        ${lastScanResult.yearRange ? `<p class="text-xs text-ink-muted font-medium">${escapeHtml(lastScanResult.yearRange)}</p>` : ''}
-
-                        <div class="flex items-baseline justify-between mt-3 pt-3 border-t border-hairline">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Estimated Value</span>
-                            <span class="font-display-tight font-extrabold text-3xl text-sage">${formatFullPrice(estimatedPrice)}</span>
-                        </div>
-
-                        ${lastScanResult.notes ? `<p class="text-xs text-ink/80 mt-2.5 leading-relaxed">${escapeHtml(lastScanResult.notes)}</p>` : ''}
-
-                        ${lastScanResult.webSources.length > 0 ? `
-                            <div class="mt-3 p-3 rounded-2xl bg-cream/75 border border-hairline">
-                                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-ink-muted mb-1.5">Web Matches</p>
-                                <div class="flex flex-col gap-1.5 max-h-24 overflow-y-auto no-scrollbar">
-                                    ${lastScanResult.webSources.map(s => `
-                                        <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-hairline hover:border-ink/40 transition text-[11px] font-medium text-ink">
-                                            <span class="truncate">${escapeHtml(s.title || s.url)}</span>
-                                            <svg class="w-3 h-3 shrink-0 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                                        </a>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        ` : ''}
-
-                        <div class="flex gap-2 mt-4">
-                            <button type="button" onclick="addSpottedToGarage()" class="flex-1 py-3.5 rounded-2xl bg-ink text-cream text-xs font-bold uppercase tracking-wider shadow-md active:scale-[0.98] transition">
-                                Add to Garage
-                            </button>
-                            <button type="button" onclick="resetCameraView()" class="px-4 py-3.5 rounded-2xl bg-cream-dark border border-hairline text-ink text-xs font-bold uppercase tracking-wider active:scale-[0.98] transition">
-                                Retake
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-
-        function renderScanError(message) {
-            const box = document.getElementById('scan-result-container');
-            box.classList.remove('hidden');
-            box.innerHTML = `
-                <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-center">
-                    <p class="text-xs font-semibold text-red-700">${escapeHtml(message)}</p>
-                    <button type="button" onclick="resetCameraView()" class="mt-3 px-4 py-2 rounded-full bg-red-700 text-white text-[11px] font-bold uppercase tracking-wider">
-                        Try Again
-                    </button>
-                </div>
-            `;
-        }
-
-        function addSpottedToGarage() {
-            if (!lastScanResult || !lastScanImageData) return;
-
-            const colors = ['slate', 'warm', 'sage'];
-            const newEntry = {
-                id: 'spot-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-                category: lastScanResult.category,
-                make: lastScanResult.make,
-                model: lastScanResult.model,
-                fullName: lastScanResult.fullName,
-                yearRange: lastScanResult.yearRange,
-                estimatedPrice: lastScanResult.estimatedPrice,
-                formattedPrice: lastScanResult.formattedPrice,
-                rarity: lastScanResult.rarity,
-                notes: lastScanResult.notes,
-                webSources: lastScanResult.webSources,
-                dateSpotted: new Date().toISOString(),
-                image: lastScanImageData,
-                priceColor: colors[vehicles.length % colors.length]
-            };
-
-            vehicles.unshift(newEntry);
-            const saved = saveToStorage();
-            resetCameraView();
-            activeCategory = 'All';
-            switchView('garage');
-            if (saved) {
-                showToast(`Added ${newEntry.fullName} (${newEntry.formattedPrice})!`);
-            }
-        }
-    </script>
+    loadGarage();
+  </script>
 </body>
 </html>
-```
