@@ -180,7 +180,7 @@
       font-size: 13px;
     }
 
-    /* Modal for original photo + description + delete */
+    /* Modal for original photo + description + specs + delete */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -221,7 +221,31 @@
       border-radius: 8px;
       margin-bottom: 12px;
     }
-    .modal-notes { font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+    .modal-notes { font-size: 14px; line-height: 1.5; margin-bottom: 10px; }
+    .modal-specs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .spec-box {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+    .spec-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .spec-value {
+      font-size: 15px;
+      font-weight: 900;
+      margin-top: 2px;
+    }
     .modal-actions { display: flex; gap: 8px; }
   </style>
 </head>
@@ -252,7 +276,7 @@
     <div class="error" id="errorBox"></div>
 
     <div class="panel status" id="resultBox">
-      Tap <strong>Scan Vehicle</strong> to add a spot. Tap any car below to view your photo, description, or delete it.
+      Tap <strong>Scan Vehicle</strong> to add a spot. Tap any car below to view your photo, description, specs, or delete it.
     </div>
 
     <div class="garage-meta-bar">
@@ -276,6 +300,16 @@
       </div>
       <img id="modalImg" alt="Original spot photo" style="display:none;" />
       <div class="modal-notes" id="modalNotes"></div>
+      <div class="modal-specs">
+        <div class="spec-box">
+          <div class="spec-label">Top Speed</div>
+          <div class="spec-value" id="modalTopSpeed">—</div>
+        </div>
+        <div class="spec-box">
+          <div class="spec-label">Horsepower</div>
+          <div class="spec-value" id="modalHorsepower">—</div>
+        </div>
+      </div>
       <div class="modal-actions">
         <button type="button" class="danger" id="deleteSpotBtn">Delete Vehicle</button>
       </div>
@@ -304,6 +338,8 @@
     const modalMeta = document.getElementById('modalMeta');
     const modalImg = document.getElementById('modalImg');
     const modalNotes = document.getElementById('modalNotes');
+    const modalTopSpeed = document.getElementById('modalTopSpeed');
+    const modalHorsepower = document.getElementById('modalHorsepower');
 
     let activeSpotId = null;
 
@@ -382,12 +418,19 @@
       }[c]));
     }
 
+    function formatSpec(val, fallback = 'Unknown') {
+      const s = String(val ?? '').trim();
+      return s || fallback;
+    }
+
     function openDetailModal(item) {
       activeSpotId = item.id;
       modalTitle.textContent = item.name || 'Unknown';
       modalMeta.textContent =
         `${item.category || 'vehicle'} · Rarity ${item.rarity ?? '?'}/10 · Est. $${Number(item.valueUsd || 0).toLocaleString()} · ${item.plate || 'No plate'}`;
       modalNotes.textContent = item.notes || 'No description saved.';
+      modalTopSpeed.textContent = formatSpec(item.topSpeed);
+      modalHorsepower.textContent = formatSpec(item.horsepower);
       if (hasPhoto(item)) {
         modalImg.src = item.photoDataUrl;
         modalImg.style.display = 'block';
@@ -532,7 +575,7 @@
     async function callGemini(apiKey, base64) {
       const prompt = `Identify this vehicle (car, bike, scooter, ship, or plane) even in low light or from the rear.
 Return ONLY valid JSON with keys:
-{"name":"Make Model Trim","category":"car|bike|scooter|ship|plane","rarity":1-10,"valueUsd":number,"plate":"string or empty","notes":"short note"}`;
+{"name":"Make Model Trim","category":"car|bike|scooter|ship|plane","rarity":1-10,"valueUsd":number,"plate":"string or empty","topSpeed":"e.g. 250 km/h or N/A","horsepower":"e.g. 340 hp or N/A","notes":"short note"}`;
 
       let lastErr = '';
       for (const model of MODELS) {
@@ -592,6 +635,8 @@ Return ONLY valid JSON with keys:
           rarity: parsed.rarity ?? '?',
           valueUsd: Number(parsed.valueUsd) || 0,
           plate: parsed.plate || '',
+          topSpeed: parsed.topSpeed || '',
+          horsepower: parsed.horsepower || '',
           notes: parsed.notes || '',
           photoDataUrl: dataUrl
         };
@@ -608,7 +653,6 @@ Return ONLY valid JSON with keys:
         try {
           saveGarage(nextItems);
         } catch {
-          // Retry with a smaller compressed photo to fit inside localStorage quota
           const smaller = await fileToCompressedJpeg(file, 720, 0.55);
           record.photoDataUrl = smaller.dataUrl;
           try {
