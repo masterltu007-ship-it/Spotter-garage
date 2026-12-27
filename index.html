@@ -12,6 +12,7 @@
       --card: #FAF7F0;
       --line: #DFD8C8;
       --price: #DFD7C6;
+      --danger: #9B1C1C;
     }
     * { box-sizing: border-box; }
     body {
@@ -53,6 +54,11 @@
       font-size: 13px;
     }
     button.primary { background: var(--ink); color: var(--bg); }
+    button.danger {
+      border-color: var(--danger);
+      color: var(--danger);
+      background: #FDF2F2;
+    }
     input[type="password"] {
       width: 100%;
       padding: 10px 12px;
@@ -83,6 +89,24 @@
     }
     .status { font-size: 13px; color: var(--muted); }
     .status strong { color: var(--ink); font-size: 16px; display: block; margin-bottom: 2px; }
+    .garage-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .link-btn {
+      all: unset;
+      cursor: pointer;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--danger);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
 
     /* Reference-style 2-column garage board */
     .garage-board {
@@ -156,7 +180,7 @@
       font-size: 13px;
     }
 
-    /* Modal for original photo + description */
+    /* Modal for original photo + description + delete */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -197,7 +221,8 @@
       border-radius: 8px;
       margin-bottom: 12px;
     }
-    .modal-notes { font-size: 14px; line-height: 1.5; }
+    .modal-notes { font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+    .modal-actions { display: flex; gap: 8px; }
   </style>
 </head>
 <body>
@@ -227,11 +252,16 @@
     <div class="error" id="errorBox"></div>
 
     <div class="panel status" id="resultBox">
-      Tap <strong>Scan Vehicle</strong> to add a spot. Tap any car below to view your original photo and description.
+      Tap <strong>Scan Vehicle</strong> to add a spot. Tap any car below to view your photo, description, or delete it.
+    </div>
+
+    <div class="garage-meta-bar">
+      <span id="storageInfo">0 spots · 0 KB</span>
+      <button type="button" class="link-btn" id="clearGarageBtn">Clear Garage</button>
     </div>
 
     <div class="garage-board" id="garageBoard">
-      <div class="empty-board">No spots saved yet.</div>
+      <div class="empty-board">No spots with photos saved yet.</div>
     </div>
   </div>
 
@@ -246,13 +276,16 @@
       </div>
       <img id="modalImg" alt="Original spot photo" style="display:none;" />
       <div class="modal-notes" id="modalNotes"></div>
+      <div class="modal-actions">
+        <button type="button" class="danger" id="deleteSpotBtn">Delete Vehicle</button>
+      </div>
     </div>
   </div>
 
   <script>
     const KEY_STORAGE = 'spotter_gemini_key_v1';
     const GARAGE_STORAGE = 'spotter_garage_v1';
-    const MODELS = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
+    const MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3-flash-preview'];
 
     const scanBtn = document.getElementById('scanBtn');
     const photoInput = document.getElementById('photoInput');
@@ -262,12 +295,17 @@
     const apiKeyInput = document.getElementById('apiKeyInput');
     const garageBoard = document.getElementById('garageBoard');
     const totalValueEl = document.getElementById('totalValue');
+    const storageInfoEl = document.getElementById('storageInfo');
+    const clearGarageBtn = document.getElementById('clearGarageBtn');
+    const deleteSpotBtn = document.getElementById('deleteSpotBtn');
 
     const detailModal = document.getElementById('detailModal');
     const modalTitle = document.getElementById('modalTitle');
     const modalMeta = document.getElementById('modalMeta');
     const modalImg = document.getElementById('modalImg');
     const modalNotes = document.getElementById('modalNotes');
+
+    let activeSpotId = null;
 
     function showError(msg) {
       errorBox.textContent = msg;
@@ -315,7 +353,9 @@
         const raw = localStorage.getItem(GARAGE_STORAGE);
         const parsed = JSON.parse(raw || '[]');
         if (!Array.isArray(parsed)) return [];
-        const filtered = parsed.filter(item => item && hasPhoto(item));
+        const filtered = parsed
+          .filter(item => item && hasPhoto(item))
+          .map((item, idx) => ({ ...item, id: item.id || `spot_${idx}` }));
         if (purgeMissingPhotos && filtered.length !== parsed.length) {
           localStorage.setItem(GARAGE_STORAGE, JSON.stringify(filtered));
         }
@@ -323,6 +363,10 @@
       } catch {
         return [];
       }
+    }
+
+    function saveGarage(items) {
+      localStorage.setItem(GARAGE_STORAGE, JSON.stringify(items));
     }
 
     function formatCompactPrice(val) {
@@ -339,6 +383,7 @@
     }
 
     function openDetailModal(item) {
+      activeSpotId = item.id;
       modalTitle.textContent = item.name || 'Unknown';
       modalMeta.textContent =
         `${item.category || 'vehicle'} · Rarity ${item.rarity ?? '?'}/10 · Est. $${Number(item.valueUsd || 0).toLocaleString()} · ${item.plate || 'No plate'}`;
@@ -354,8 +399,41 @@
     }
 
     function closeDetailModal() {
+      activeSpotId = null;
       detailModal.classList.remove('open');
     }
+
+    deleteSpotBtn.addEventListener('click', () => {
+      if (!activeSpotId) return;
+      const items = safeReadGarage(false);
+      const target = items.find(x => x.id === activeSpotId);
+      const remaining = items.filter(x => x.id !== activeSpotId);
+      try {
+        saveGarage(remaining);
+        clearError();
+        if (target) {
+          resultBox.innerHTML = `<strong>Deleted</strong>Removed ${escapeHtml(target.name || 'vehicle')} from your garage.`;
+        }
+      } catch (err) {
+        showError(`Could not delete vehicle: ${err.message || err}`);
+      }
+      closeDetailModal();
+      renderGarage();
+    });
+
+    clearGarageBtn.addEventListener('click', () => {
+      const items = safeReadGarage(false);
+      if (!items.length) return;
+      if (!confirm(`Delete all ${items.length} vehicles from your garage?`)) return;
+      try {
+        localStorage.removeItem(GARAGE_STORAGE);
+        clearError();
+        resultBox.innerHTML = '<strong>Garage cleared</strong>All saved vehicles were removed.';
+      } catch (err) {
+        showError(`Could not clear garage: ${err.message || err}`);
+      }
+      renderGarage();
+    });
 
     document.getElementById('closeModalBtn').addEventListener('click', closeDetailModal);
     detailModal.addEventListener('click', (e) => {
@@ -387,13 +465,19 @@
       apiKeyInput.value = '';
     });
 
+    function updateStorageInfo(items) {
+      const raw = localStorage.getItem(GARAGE_STORAGE) || '';
+      const kb = Math.round((raw.length * 2) / 1024);
+      storageInfoEl.textContent = `${items.length} ${items.length === 1 ? 'spot' : 'spots'} · ~${kb.toLocaleString()} KB`;
+    }
+
     function renderGarage() {
       const items = safeReadGarage(true)
-        .map((item, idx) => ({ ...(item || {}), id: (item && item.id) || `spot_${idx}` }))
         .sort((a, b) => (Number(b.valueUsd) || 0) - (Number(a.valueUsd) || 0));
 
       const total = items.reduce((sum, x) => sum + (Number(x.valueUsd) || 0), 0);
       totalValueEl.textContent = formatCompactPrice(total);
+      updateStorageInfo(items);
 
       if (!items.length) {
         garageBoard.innerHTML = '<div class="empty-board">No spots with photos saved yet.</div>';
@@ -416,20 +500,19 @@
       });
     }
 
-    function fileToCompressedJpeg(file) {
+    function fileToCompressedJpeg(file, maxSide = 960, quality = 0.72) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
           const img = new Image();
           img.onload = () => {
-            const maxSide = 960;
             const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(img.width * scale));
             canvas.height = Math.max(1, Math.round(img.height * scale));
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
             resolve({ dataUrl, base64: dataUrl.split(',')[1] });
           };
           img.onerror = () => reject(new Error('Could not decode photo.'));
@@ -521,15 +604,24 @@ Return ONLY valid JSON with keys:
           return;
         }
 
+        const nextItems = [record, ...items].slice(0, 50);
+        try {
+          saveGarage(nextItems);
+        } catch {
+          // Retry with a smaller compressed photo to fit inside localStorage quota
+          const smaller = await fileToCompressedJpeg(file, 720, 0.55);
+          record.photoDataUrl = smaller.dataUrl;
+          try {
+            saveGarage([record, ...items].slice(0, 40));
+            showError('Storage was tight, so this photo was compressed smaller to fit.');
+          } catch {
+            showError('Storage is full. Delete a few vehicles from your garage to free up space.');
+            return;
+          }
+        }
+
         resultBox.innerHTML =
           `<strong>${escapeHtml(record.name)}</strong>${escapeHtml(record.category)} · Rarity ${escapeHtml(String(record.rarity))}/10 · ${escapeHtml(formatCompactPrice(record.valueUsd))}`;
-
-        items.unshift(record);
-        try {
-          localStorage.setItem(GARAGE_STORAGE, JSON.stringify(items.slice(0, 40)));
-        } catch {
-          showError('Storage was full, so this spot could not be saved with its photo.');
-        }
         renderGarage();
       } catch (err) {
         resultBox.innerHTML = '<strong>Scan failed</strong>See error details above.';
